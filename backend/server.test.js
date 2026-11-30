@@ -69,7 +69,7 @@ test('registra usuarios, valida credenciales y cierra sesiones', async () => {
   }
 });
 
-test('permite solicitar una publicación ajena y rechaza los duplicados', async () => {
+test('completa un intercambio con dos solicitudes y controla los permisos', async () => {
   const { app, db } = createApp(':memory:');
   const server = app.listen(0, '127.0.0.1');
   try {
@@ -89,6 +89,7 @@ test('permite solicitar una publicación ajena y rechaza los duplicados', async 
     }
     const propietario = await login('propietario');
     const solicitante = await login('solicitante');
+    const competidor = await login('competidor');
     const datos = { titulo: 'Libro', descripcion: 'Completo', categoria: 'Estudio', modalidad: 'DONACION' };
     assert.equal((await send('POST', '/publicaciones', datos)).status, 401);
     const creada = await send('POST', '/publicaciones', datos, propietario);
@@ -98,10 +99,31 @@ test('permite solicitar una publicación ajena y rechaza los duplicados', async 
     assert.equal((await send('PUT', path, { ...datos, titulo: 'Libro de Angular' }, propietario)).status, 200);
     const mensaje = { mensaje: 'Me interesa' };
     assert.equal((await send('POST', path + '/solicitudes', mensaje, propietario)).status, 403);
-    assert.equal((await send('POST', path + '/solicitudes', mensaje, solicitante)).status, 201);
+    const solicitud = await send('POST', path + '/solicitudes', mensaje, solicitante);
+    assert.equal(solicitud.status, 201);
+    const solicitudPath = '/solicitudes/' + (await solicitud.json()).id;
+    assert.equal((await send('POST', path + '/solicitudes', mensaje, competidor)).status, 201);
     assert.equal((await send('POST', path + '/solicitudes', mensaje, solicitante)).status, 409);
     const lista = await send('GET', '/solicitudes', undefined, propietario);
     assert.equal((await lista.json())[0].titulo, 'Libro de Angular');
+    const aceptar = { accion: 'aceptar' };
+    assert.equal((await send('PATCH', solicitudPath, aceptar, solicitante)).status, 403);
+    assert.equal((await send('PATCH', solicitudPath, aceptar, propietario)).status, 200);
+    const actualizadas = await send('GET', '/solicitudes', undefined, propietario);
+    assert.deepEqual((await actualizadas.json()).map(item => item.estado), ['RECHAZADA', 'ACEPTADA']);
+    const catalogo = async () => (await (await send('GET', '/publicaciones')).json())[0];
+    assert.equal((await catalogo()).estado, 'RESERVADA');
+    assert.equal((await send('POST', path + '/solicitudes', mensaje, competidor)).status, 409);
+    const entregas = await send('GET', '/entregas', undefined, solicitante);
+    const [entrega] = await entregas.json();
+    assert.equal(entrega.estado, 'PENDIENTE');
+    const confirmar = '/entregas/' + entrega.id + '/confirmacion';
+    assert.equal((await send('PATCH', confirmar, undefined, solicitante)).status, 403);
+    const completada = await send('PATCH', confirmar, undefined, propietario);
+    assert.equal(completada.status, 200);
+    assert.equal((await completada.json()).estado, 'COMPLETADA');
+    assert.equal((await catalogo()).estado, 'ENTREGADA');
+    assert.equal((await send('PATCH', confirmar, undefined, propietario)).status, 409);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     db.close();
