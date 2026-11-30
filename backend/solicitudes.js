@@ -1,5 +1,10 @@
 import { transaccion } from './transaccion.js';
 
+function leerMensaje(body) {
+  const mensaje = typeof body?.mensaje === 'string' ? body.mensaje.trim() : '';
+  return mensaje && mensaje.length <= 1000 ? mensaje : null;
+}
+
 export function installSolicitudes(app, db, authenticate) {
   const buscar = db.prepare('SELECT propietario_id, estado FROM publicaciones WHERE id = ?');
   const insertar = db.prepare(`
@@ -20,8 +25,8 @@ export function installSolicitudes(app, db, authenticate) {
   });
 
   app.post('/api/publicaciones/:id/solicitudes', authenticate, (req, res) => {
-    const mensaje = typeof req.body?.mensaje === 'string' ? req.body.mensaje.trim() : '';
-    if (!mensaje || mensaje.length > 1000) {
+    const mensaje = leerMensaje(req.body);
+    if (!mensaje) {
       return res.status(400).json({ error: 'Ingresa un mensaje de hasta 1000 caracteres' });
     }
     const id = Number(req.params.id);
@@ -53,6 +58,7 @@ export function installSolicitudes(app, db, authenticate) {
     FROM solicitudes s JOIN publicaciones p ON p.id = s.publicacion_id
     WHERE s.id = ?
   `);
+  const cambiarMensaje = db.prepare('UPDATE solicitudes SET mensaje = ? WHERE id = ? RETURNING *');
   const cambiarEstado = db.prepare('UPDATE solicitudes SET estado = ? WHERE id = ? RETURNING *');
   const rechazarRestantes = db.prepare(`
     UPDATE solicitudes SET estado = 'RECHAZADA'
@@ -68,15 +74,25 @@ export function installSolicitudes(app, db, authenticate) {
   ]);
 
   app.patch('/api/solicitudes/:id', authenticate, (req, res) => {
-    const estado = estados.get(req.body?.accion);
-    if (!estado) return res.status(400).json({ error: 'Acción inválida' });
+    const accion = req.body?.accion;
+    const editaMensaje = accion === 'editar';
+    const estado = estados.get(accion);
+    if (!editaMensaje && !estado) return res.status(400).json({ error: 'Acción inválida' });
     const [status, resultado] = transaccion(db, () => {
       const solicitud = buscarSolicitud.get(req.params.id);
       if (!solicitud) return [404, { error: 'Solicitud inexistente' }];
-      const autorizado = estado === 'CANCELADA' ? solicitud.solicitante_id : solicitud.propietario_id;
+      const autorizado = editaMensaje || estado === 'CANCELADA'
+        ? solicitud.solicitante_id
+        : solicitud.propietario_id;
       if (autorizado !== req.usuario.id) return [403, { error: 'Operación no autorizada' }];
       if (solicitud.estado !== 'PENDIENTE' || solicitud.estado_publicacion !== 'DISPONIBLE') {
         return [409, { error: 'La solicitud ya no está pendiente o la publicación no está disponible' }];
+      }
+
+      if (editaMensaje) {
+        const mensaje = leerMensaje(req.body);
+        if (!mensaje) return [400, { error: 'Ingresa un mensaje de hasta 1000 caracteres' }];
+        return [200, cambiarMensaje.get(mensaje, solicitud.id)];
       }
 
       const actualizada = cambiarEstado.get(estado, solicitud.id);

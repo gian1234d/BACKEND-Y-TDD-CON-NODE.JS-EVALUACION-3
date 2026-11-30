@@ -102,6 +102,12 @@ test('completa un intercambio con dos solicitudes y controla los permisos', asyn
     const solicitud = await send('POST', path + '/solicitudes', mensaje, solicitante);
     assert.equal(solicitud.status, 201);
     const solicitudPath = '/solicitudes/' + (await solicitud.json()).id;
+    const editar = { accion: 'editar', mensaje: '  Puedo retirarlo mañana  ' };
+    assert.equal((await send('PATCH', solicitudPath, editar, propietario)).status, 403);
+    assert.equal((await send('PATCH', solicitudPath, { ...editar, mensaje: ' ' }, solicitante)).status, 400);
+    const editada = await send('PATCH', solicitudPath, editar, solicitante);
+    assert.equal(editada.status, 200);
+    assert.equal((await editada.json()).mensaje, 'Puedo retirarlo mañana');
     assert.equal((await send('POST', path + '/solicitudes', mensaje, competidor)).status, 201);
     assert.equal((await send('POST', path + '/solicitudes', mensaje, solicitante)).status, 409);
     const lista = await send('GET', '/solicitudes', undefined, propietario);
@@ -109,6 +115,7 @@ test('completa un intercambio con dos solicitudes y controla los permisos', asyn
     const aceptar = { accion: 'aceptar' };
     assert.equal((await send('PATCH', solicitudPath, aceptar, solicitante)).status, 403);
     assert.equal((await send('PATCH', solicitudPath, aceptar, propietario)).status, 200);
+    assert.equal((await send('PATCH', solicitudPath, editar, solicitante)).status, 409);
     const actualizadas = await send('GET', '/solicitudes', undefined, propietario);
     assert.deepEqual((await actualizadas.json()).map(item => item.estado), ['RECHAZADA', 'ACEPTADA']);
     const catalogo = async () => (await (await send('GET', '/publicaciones')).json())[0];
