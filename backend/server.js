@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { installAuth } from './auth.js';
 import { installPublicaciones } from './publicaciones.js';
 import { installSolicitudes } from './solicitudes.js';
+import { installEntregas } from './entregas.js';
 
 export function createApp(dbPath = process.env.DB_PATH || 'campus.sqlite') {
   const db = new DatabaseSync(dbPath);
@@ -15,6 +16,7 @@ export function createApp(dbPath = process.env.DB_PATH || 'campus.sqlite') {
   const authenticate = installAuth(app, db);
   installPublicaciones(app, db, authenticate);
   installSolicitudes(app, db, authenticate);
+  installEntregas(app, db, authenticate);
   const catalog = db.prepare(`
     SELECT p.id, p.titulo, p.descripcion, p.categoria, p.modalidad,
       p.estado, p.fecha_publicacion, u.nombre AS propietario
