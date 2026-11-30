@@ -68,3 +68,42 @@ test('registra usuarios, valida credenciales y cierra sesiones', async () => {
     db.close();
   }
 });
+
+test('permite solicitar una publicación ajena y rechaza los duplicados', async () => {
+  const { app, db } = createApp(':memory:');
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + server.address().port + '/api';
+    const send = (method, path, body, token) => fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: JSON.stringify(body),
+    });
+    async function login(nombre) {
+      const datos = { nombre, correo: nombre + '@example.test', password: 'clave-de-prueba' };
+      assert.equal((await send('POST', '/registro', datos)).status, 201);
+      const session = await send('POST', '/sesion', datos);
+      assert.equal(session.status, 200);
+      return (await session.json()).token;
+    }
+    const propietario = await login('propietario');
+    const solicitante = await login('solicitante');
+    const datos = { titulo: 'Libro', descripcion: 'Completo', categoria: 'Estudio', modalidad: 'DONACION' };
+    assert.equal((await send('POST', '/publicaciones', datos)).status, 401);
+    const creada = await send('POST', '/publicaciones', datos, propietario);
+    assert.equal(creada.status, 201);
+    const path = '/publicaciones/' + (await creada.json()).id;
+    assert.equal((await send('PUT', path, datos, solicitante)).status, 403);
+    assert.equal((await send('PUT', path, { ...datos, titulo: 'Libro de Angular' }, propietario)).status, 200);
+    const mensaje = { mensaje: 'Me interesa' };
+    assert.equal((await send('POST', path + '/solicitudes', mensaje, propietario)).status, 403);
+    assert.equal((await send('POST', path + '/solicitudes', mensaje, solicitante)).status, 201);
+    assert.equal((await send('POST', path + '/solicitudes', mensaje, solicitante)).status, 409);
+    const lista = await send('GET', '/solicitudes', undefined, propietario);
+    assert.equal((await lista.json())[0].titulo, 'Libro de Angular');
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    db.close();
+  }
+});
