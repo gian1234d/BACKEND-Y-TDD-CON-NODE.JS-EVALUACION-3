@@ -1,3 +1,5 @@
+import { transaccion } from './transaccion.js';
+
 export function installPublicaciones(app, db, authenticate) {
   const buscar = db.prepare('SELECT * FROM publicaciones WHERE id = ?');
   const insertar = db.prepare(`
@@ -38,5 +40,29 @@ export function installPublicaciones(app, db, authenticate) {
     const actualizada = editar.get(...datos, publicacion.id);
     if (!actualizada) return res.status(409).json({ error: 'La publicación ya no está disponible' });
     res.json(actualizada);
+  });
+  const cancelar = db.prepare(`
+    UPDATE publicaciones SET estado = 'CANCELADA' WHERE id = ? RETURNING *
+  `);
+  const cancelarPendientes = db.prepare(`
+    UPDATE solicitudes SET estado = 'CANCELADA'
+    WHERE publicacion_id = ? AND estado = 'PENDIENTE'
+  `);
+
+  app.delete('/api/publicaciones/:id', authenticate, (req, res) => {
+    const [status, resultado] = transaccion(db, () => {
+      const publicacion = buscar.get(req.params.id);
+      if (!publicacion) return [404, { error: 'Publicación inexistente' }];
+      if (publicacion.propietario_id !== req.usuario.id) {
+        return [403, { error: 'Solo el propietario puede cancelar la publicación' }];
+      }
+      if (publicacion.estado !== 'DISPONIBLE') {
+        return [409, { error: 'Solo se pueden cancelar publicaciones disponibles' }];
+      }
+      const actualizada = cancelar.get(publicacion.id);
+      cancelarPendientes.run(publicacion.id);
+      return [200, actualizada];
+    });
+    res.status(status).json(resultado);
   });
 }

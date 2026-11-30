@@ -124,6 +124,19 @@ test('completa un intercambio con dos solicitudes y controla los permisos', asyn
     assert.equal((await completada.json()).estado, 'COMPLETADA');
     assert.equal((await catalogo()).estado, 'ENTREGADA');
     assert.equal((await send('PATCH', confirmar, undefined, propietario)).status, 409);
+
+    const segunda = await send('POST', '/publicaciones', datos, propietario);
+    assert.equal(segunda.status, 201);
+    const segundaPath = '/publicaciones/' + (await segunda.json()).id;
+    assert.equal((await send('POST', segundaPath + '/solicitudes', mensaje, solicitante)).status, 201);
+    assert.equal((await send('DELETE', segundaPath, undefined, solicitante)).status, 403);
+    assert.equal((await send('DELETE', path, undefined, propietario)).status, 409);
+    const cancelada = await send('DELETE', segundaPath, undefined, propietario);
+    assert.equal(cancelada.status, 200);
+    assert.equal((await cancelada.json()).estado, 'CANCELADA');
+    const historial = await send('GET', '/solicitudes', undefined, solicitante);
+    assert.deepEqual((await historial.json()).map(item => item.estado), ['CANCELADA', 'ACEPTADA']);
+    assert.equal((await send('POST', segundaPath + '/solicitudes', mensaje, competidor)).status, 409);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     db.close();
