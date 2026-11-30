@@ -83,4 +83,5 @@ export function installAuth(app, db) {
     sessions.delete(req.sessionToken);
     res.status(204).end();
   });
+  return authenticate;
 }

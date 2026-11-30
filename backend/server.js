@@ -2,7 +2,8 @@ import express from 'express';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { installAuth } from "./auth.js";
+import { installAuth } from './auth.js';
+import { installPublicaciones } from './publicaciones.js';
 
 export function createApp(dbPath = process.env.DB_PATH || 'campus.sqlite') {
   const db = new DatabaseSync(dbPath);
@@ -10,7 +11,8 @@ export function createApp(dbPath = process.env.DB_PATH || 'campus.sqlite') {
 
   const app = express();
   app.use(express.json());
-  installAuth(app, db);
+  const authenticate = installAuth(app, db);
+  installPublicaciones(app, db, authenticate);
   const catalog = db.prepare(`
     SELECT p.id, p.titulo, p.descripcion, p.categoria, p.modalidad,
       p.estado, p.fecha_publicacion, u.nombre AS propietario
