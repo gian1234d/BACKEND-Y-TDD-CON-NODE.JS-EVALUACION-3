@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 
@@ -23,6 +23,7 @@ const storageKey = 'reuse-campus-token';
 })
 export class Session implements OnInit {
   private readonly http = inject(HttpClient);
+  readonly sesionCambiada = output<string | null>();
   protected readonly usuario = signal<Usuario | null>(null);
   protected readonly registrando = signal(false);
   protected readonly ocupado = signal(false);
@@ -40,6 +41,7 @@ export class Session implements OnInit {
         headers: { Authorization: 'Bearer ' + token },
       }));
       this.usuario.set(usuario);
+      this.sesionCambiada.emit(token);
     });
   }
 
@@ -61,6 +63,7 @@ export class Session implements OnInit {
         const sesion = await firstValueFrom(this.http.post<Sesion>('/api/sesion', datos));
         sessionStorage.setItem(storageKey, sesion.token);
         this.usuario.set(sesion.usuario);
+        this.sesionCambiada.emit(sesion.token);
         this.correo = '';
       }
       this.password = '';
@@ -80,6 +83,7 @@ export class Session implements OnInit {
   private limpiarSesion() {
     sessionStorage.removeItem(storageKey);
     this.usuario.set(null);
+    this.sesionCambiada.emit(null);
   }
 
   private async ejecutar(operacion: () => Promise<void>) {

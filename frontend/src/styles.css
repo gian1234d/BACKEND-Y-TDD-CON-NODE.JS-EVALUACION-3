@@ -26,6 +26,7 @@ article p { margin: .3rem 0 .75rem; }
 .account h2 { margin-top: 0; }
 .account form, .account label { display: grid; gap: .45rem; }
 .account form { gap: .8rem; }
-.account input { width: 100%; padding: .5rem; border: 1px solid #9cb1a6; border-radius: .35rem; font: inherit; }
+.account input, .account textarea, .account select { width: 100%; padding: .5rem; border: 1px solid #9cb1a6; border-radius: .35rem; font: inherit; }
 .account-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .account .secondary { background: #fff; color: #205a47; }
+.account textarea { min-height: 5rem; resize: vertical; }
