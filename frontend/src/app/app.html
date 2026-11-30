@@ -33,6 +33,7 @@
   } @else if (error()) {
     <p class="error" role="alert">No se pudo conectar con el catálogo. Vuelve a intentar.</p>
   }
+  @if (avisoSolicitud()) { <p role="status">{{ avisoSolicitud() }}</p> }
   <div class="catalog">
     @for (articulo of publicaciones(); track articulo.id) {
       <article>
@@ -41,6 +42,24 @@
         <p class="detail">{{ articulo.categoria }} · {{ articulo.modalidad === 'DONACION' ? 'Donación' : 'Intercambio' }}</p>
         <p>{{ articulo.descripcion }}</p>
         <p class="detail">Publicado por {{ articulo.propietario }}</p>
+        @if (sesion(); as cuenta) {
+          @if (articulo.estado === 'DISPONIBLE' && articulo.propietario_id !== cuenta.usuario.id) {
+            @if (solicitudActiva() === articulo.id) {
+              <form class="request-form" #solicitud="ngForm" (ngSubmit)="solicitar(articulo.id)">
+                <label>Mensaje
+                  <textarea name="mensaje" required maxlength="1000" [(ngModel)]="mensajeSolicitud"></textarea>
+                </label>
+                <div class="account-actions">
+                  <button type="submit" [disabled]="solicitud.invalid || enviandoSolicitud()">Enviar solicitud</button>
+                  <button type="button" [disabled]="enviandoSolicitud()" (click)="abrirSolicitud(null)">Cerrar</button>
+                </div>
+                @if (errorSolicitud()) { <p role="alert" class="error">{{ errorSolicitud() }}</p> }
+              </form>
+            } @else {
+              <button type="button" [disabled]="enviandoSolicitud()" (click)="abrirSolicitud(articulo.id)">Solicitar artículo</button>
+            }
+          }
+        }
       </article>
     } @empty {
       @if (!cargando() && !error()) {

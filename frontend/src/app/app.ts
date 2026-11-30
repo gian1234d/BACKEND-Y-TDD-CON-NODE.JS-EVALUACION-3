@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { Session } from "./session";
+import { Session, type Sesion } from './session';
 
 interface Publicacion {
   id: number;
@@ -12,6 +12,7 @@ interface Publicacion {
   modalidad: 'DONACION' | 'INTERCAMBIO';
   estado: 'DISPONIBLE' | 'RESERVADA' | 'ENTREGADA' | 'CANCELADA';
   propietario: string;
+  propietario_id: number;
 }
 
 @Component({
@@ -24,19 +25,55 @@ export class App implements OnInit {
   protected readonly publicaciones = signal<Publicacion[]>([]);
   protected readonly cargando = signal(false);
   protected readonly error = signal(false);
-  protected readonly token = signal<string | null>(null);
+  protected readonly sesion = signal<Sesion | null>(null);
+  protected readonly token = computed(() => this.sesion()?.token);
+  protected readonly solicitudActiva = signal<number | null>(null);
+  protected readonly enviandoSolicitud = signal(false);
+  protected readonly errorSolicitud = signal('');
+  protected readonly avisoSolicitud = signal('');
+  protected mensajeSolicitud = '';
   protected readonly publicando = signal(false);
   protected readonly errorPublicacion = signal('');
   protected readonly avisoPublicacion = signal('');
   protected borrador = { titulo: '', descripcion: '', categoria: '', modalidad: 'DONACION' };
 
-  protected cambiarSesion(token: string | null) {
-    this.token.set(token);
-    if (!token) {
+  protected cambiarSesion(sesion: Sesion | null) {
+    this.sesion.set(sesion);
+    if (!sesion) {
       this.borrador = { titulo: '', descripcion: '', categoria: '', modalidad: 'DONACION' };
       this.errorPublicacion.set('');
       this.avisoPublicacion.set('');
+      this.abrirSolicitud(null);
     }
+  }
+
+  protected abrirSolicitud(id: number | null) {
+    this.solicitudActiva.set(id);
+    this.mensajeSolicitud = '';
+    this.errorSolicitud.set('');
+    this.avisoSolicitud.set('');
+  }
+
+  protected solicitar(id: number) {
+    const token = this.token();
+    if (!token || this.enviandoSolicitud() || this.solicitudActiva() !== id) return;
+    this.enviandoSolicitud.set(true);
+    this.errorSolicitud.set('');
+    this.http.post('/api/publicaciones/' + id + '/solicitudes', {
+      mensaje: this.mensajeSolicitud,
+    }, {
+      headers: { Authorization: 'Bearer ' + token },
+    }).pipe(finalize(() => this.enviandoSolicitud.set(false))).subscribe({
+      next: () => {
+        if (this.token() !== token) return;
+        this.abrirSolicitud(null);
+        this.avisoSolicitud.set('Solicitud enviada.');
+      },
+      error: (error: HttpErrorResponse) => {
+        if (this.token() !== token) return;
+        this.errorSolicitud.set(error.error?.error || 'No se pudo enviar la solicitud.');
+      },
+    });
   }
 
   protected publicar() {

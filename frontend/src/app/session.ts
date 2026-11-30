@@ -9,7 +9,7 @@ interface Usuario {
   rol: 'USUARIO' | 'ADMIN';
 }
 
-interface Sesion {
+export interface Sesion {
   token: string;
   usuario: Usuario;
 }
@@ -23,7 +23,7 @@ const storageKey = 'reuse-campus-token';
 })
 export class Session implements OnInit {
   private readonly http = inject(HttpClient);
-  readonly sesionCambiada = output<string | null>();
+  readonly sesionCambiada = output<Sesion | null>();
   protected readonly usuario = signal<Usuario | null>(null);
   protected readonly registrando = signal(false);
   protected readonly ocupado = signal(false);
@@ -41,7 +41,7 @@ export class Session implements OnInit {
         headers: { Authorization: 'Bearer ' + token },
       }));
       this.usuario.set(usuario);
-      this.sesionCambiada.emit(token);
+      this.sesionCambiada.emit({ token, usuario });
     });
   }
 
@@ -63,7 +63,7 @@ export class Session implements OnInit {
         const sesion = await firstValueFrom(this.http.post<Sesion>('/api/sesion', datos));
         sessionStorage.setItem(storageKey, sesion.token);
         this.usuario.set(sesion.usuario);
-        this.sesionCambiada.emit(sesion.token);
+        this.sesionCambiada.emit(sesion);
         this.correo = '';
       }
       this.password = '';

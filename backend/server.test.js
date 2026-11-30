@@ -21,6 +21,7 @@ test('la API lee publicaciones y sus propietarios desde SQLite', async () => {
     const posts = await catalog.json();
     assert.equal(posts.length, 1);
     assert.equal(posts[0].propietario, 'Estudiante');
+    assert.equal(posts[0].propietario_id, 1);
     assert.equal(posts[0].estado, 'DISPONIBLE');
     assert.equal('password_hash' in posts[0], false);
     const missing = await fetch(base + '/api/inexistente');

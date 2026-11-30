@@ -18,7 +18,7 @@ export function createApp(dbPath = process.env.DB_PATH || 'campus.sqlite') {
   installSolicitudes(app, db, authenticate);
   installEntregas(app, db, authenticate);
   const catalog = db.prepare(`
-    SELECT p.id, p.titulo, p.descripcion, p.categoria, p.modalidad,
+    SELECT p.id, p.propietario_id, p.titulo, p.descripcion, p.categoria, p.modalidad,
       p.estado, p.fecha_publicacion, u.nombre AS propietario
     FROM publicaciones p
     JOIN usuarios u ON u.id = p.propietario_id
