@@ -1,0 +1,17 @@
+<section class="account" aria-labelledby="publish-heading">
+  <h2 id="publish-heading">Publicar artículo</h2>
+  <form #publicacion="ngForm" (ngSubmit)="publicar()">
+    <label>Título <input name="titulo" required maxlength="120" [(ngModel)]="borrador.titulo"></label>
+    <label>Descripción <textarea name="descripcion" required maxlength="2000" [(ngModel)]="borrador.descripcion"></textarea></label>
+    <label>Categoría <input name="categoria" required maxlength="120" [(ngModel)]="borrador.categoria"></label>
+    <label>Modalidad
+      <select name="modalidad" [(ngModel)]="borrador.modalidad">
+        <option value="DONACION">Donación</option>
+        <option value="INTERCAMBIO">Intercambio</option>
+      </select>
+    </label>
+    <div><button type="submit" [disabled]="publicacion.invalid || publicando()">Publicar</button></div>
+  </form>
+  @if (avisoPublicacion()) { <p role="status">{{ avisoPublicacion() }}</p> }
+  @if (errorPublicacion()) { <p role="alert" class="error">{{ errorPublicacion() }}</p> }
+</section>
